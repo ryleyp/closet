@@ -156,3 +156,20 @@ def test_photo_then_merge_then_page(claude, tmp_path):
     page = render(store, items).read_text()
     assert "Red Striped Crew Tee" in page and "__CLOSET_DATA__" not in page
     assert "—" not in page  # no em dashes
+
+
+def test_phone_backup_has_items_and_pictures(tmp_path):
+    from closet.backup import write_backup
+    from closet.models import ClosetItem
+
+    store = Store(tmp_path)
+    Image.new("RGB", (1200, 1500), "green").save(tmp_path / "images" / "x.jpg")
+    items = [
+        ClosetItem(id="c_1", name="Green Wrap Dress", category="Dresses", image="images/x.jpg", sources=["photo"]),
+        ClosetItem(id="c_2", name="Black Belt", category="Accessories", sources=["email"]),
+    ]
+    doc = json.loads(write_backup(store, items).read_text())
+    assert doc["format"] == "my-closet-backup" and doc["source"] == "computer"
+    a, b = doc["items"]
+    assert a["image_data"].startswith("data:image/jpeg;base64,") and b["image_data"] is None
+    assert "sighting_ids" not in a and "image" not in a

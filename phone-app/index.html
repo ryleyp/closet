@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Closet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/*
+VOICE: calm, personal, tidy. A private wardrobe, not a store.
+IDEA: a garment rack with hang tags; each card is a tag on a hanger.
+PICTURE: the closet grid itself, photos first, filling the screen.
+COLOUR and TYPE: forest #013324 header field, green #18af7c accent, white tags; Figtree.
+LAYOUT: phone first. Header, search, category rail, two-column grid; a sheet for item details.
+*/
+:root{color-scheme:light dark;
+  --green:#18af7c;--forest:#013324;
+  --bg:light-dark(#f4f8f6,#07140f);--card:light-dark(#fff,#0f2219);--ink:light-dark(#0e1d17,#e7f2ed);
+  --muted:light-dark(#5a6c64,#9db3a9);--line:light-dark(#dbe7e1,#1f3a2e);--mint:light-dark(#e6f6ef,#123327);
+  --head:#013324;--danger:#b4232c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--head);color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(4vw,16px) 18px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1240px;margin:0 auto}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.5px}
+.sub{color:#a9d8c5;font-size:14px;margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;max-width:1240px;margin:16px auto 0}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid transparent;background:var(--green);color:#fff;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn.ghost{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.btn.line{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.danger{background:var(--danger)}
+.btn:focus-visible,.chip:focus-visible,.card:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.btn[disabled]{opacity:.5}
+.bar{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding:12px max(4vw,16px)}
+.bar>div{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input[type=search]{flex:1 1 220px}
+input[type=search],select,.f input,.f textarea{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.row select{width:auto;flex:1 1 160px}
+.rail{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.rail::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.chip b{font-weight:500;opacity:.7;margin-left:4px}
+main{padding:16px max(4vw,16px) calc(40px + env(safe-area-inset-bottom));max-width:1272px;margin:0 auto}
+.note{color:var(--muted);font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,44vw),1fr));gap:12px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%}
+.ph{aspect-ratio:4/5;background:var(--mint);display:grid;place-items:center;color:var(--green);font-weight:600;font-size:14px;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.tag{padding:10px 12px 12px}
+.nm{font-weight:600;font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mt{color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--green)}
+.gone{position:absolute;top:8px;left:8px;background:var(--forest);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px}
+.card.out .ph{opacity:.45}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;max-width:640px}
+.empty h2{margin:0 0 8px;font-size:24px;color:var(--ink)}
+.empty ol{padding-left:20px;margin:8px 0 18px}
+.empty li{margin:6px 0}
+dialog{border:0;padding:0;border-radius:20px;width:min(560px,94vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(1,51,36,.55)}
+.sheet{display:flex;flex-direction:column;max-height:92vh;position:relative}
+.x{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#013324;font-size:18px;cursor:pointer}
+.sheet .ph{aspect-ratio:auto;height:min(44vh,360px)}
+.sheet .ph img{object-fit:contain;background:var(--mint)}
+.body{padding:18px 20px;overflow:auto}
+.body h2{margin:0 0 4px;font-size:24px;line-height:1.15}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+.f .wide{grid-column:1/-1}
+.f textarea{min-height:80px;resize:vertical}
+.facts{font-size:14px;color:var(--muted);margin:10px 0 0}
+.foot{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.foot .sp{flex:1}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--forest);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;max-width:92vw;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.prog{height:8px;background:var(--mint);border-radius:8px;overflow:hidden;margin-top:12px}
+.prog i{display:block;height:100%;background:var(--green);width:0;transition:width .2s}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+@media(max-width:600px){h1{font-size:28px}.acts .btn{flex:1 1 auto;justify-content:center}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>My Closet</h1><div class="sub" id="sub">Loading your closet...</div></div>
+  </div>
+  <div class="acts">
+    <button class="btn" id="addBtn" type="button">Add Item</button>
+    <button class="btn ghost" id="importBtn" type="button">Import Backup</button>
+    <button class="btn ghost" id="backupBtn" type="button">Back Up</button>
+    <button class="btn ghost" id="csvBtn" type="button">Export Spreadsheet</button>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+</header>
+
+<div class="bar"><div>
+  <div class="row">
+    <input type="search" id="q" placeholder="Search name, brand, color, or store" aria-label="Search">
+    <select id="show" aria-label="Which items to show">
+      <option value="in">In My Closet</option>
+      <option value="fav">Favorites</option>
+      <option value="out">Donated, Sold, or Lost</option>
+      <option value="all">Everything</option>
+    </select>
+  </div>
+  <div class="rail" id="cats" role="toolbar" aria-label="Categories"></div>
+</div></div>
+
+<main>
+  <p class="note" id="count"></p>
+  <div class="grid" id="grid"></div>
+  <div id="emptyBox" hidden></div>
+</main>
+
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const CATS = ["Tops","Bottoms","Dresses","Outerwear","Activewear","Loungewear & Sleepwear","Swimwear","Shoes","Bags","Accessories","Jewelry","Other"];
+const STATUS = {in:"In My Closet", donated:"Donated", sold:"Sold", lost:"Lost"};
+const USER_FIELDS = ["status","favorite","notes"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, cur) => { if (n == null || n === "") return ""; try { return new Intl.NumberFormat("en-US",{style:"currency",currency:cur||"USD"}).format(n); } catch { return "$" + Number(n).toFixed(2); } };
+const fmtDate = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"}) : "";
+const imgUrl = (it) => it.image_asset ? "/_blob/" + it.image_asset : "";
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+let db = null, assets = null, downloads = null, col = null;
+let items = [], cat = "", ready = false;
+
+function toast(msg, ms = 3500) {
+  const t = $("toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); if (ms) toast.h = setTimeout(() => t.hidden = true, ms);
+}
+
+/* ---------- rendering ---------- */
+function visible() {
+  const q = $("q").value.trim().toLowerCase(), show = $("show").value;
+  return items.filter(i => {
+    const st = i.status || "in";
+    if (show === "in" && st !== "in") return false;
+    if (show === "out" && st === "in") return false;
+    if (show === "fav" && !i.favorite) return false;
+    if (cat && i.category !== cat) return false;
+    if (q && ![i.name,i.brand,i.color,i.retailer,i.category,i.notes].join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => (a.category||"").localeCompare(b.category||"") || (a.name||"").localeCompare(b.name||""));
+}
+
+function renderCats() {
+  const counts = {};
+  items.filter(i => (i.status||"in") === "in").forEach(i => counts[i.category] = (counts[i.category]||0) + 1);
+  const list = CATS.filter(c => counts[c]);
+  $("cats").innerHTML = [`<button class="chip" type="button" data-c="" aria-pressed="${!cat}">All</button>`]
+    .concat(list.map(c => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}<b>${counts[c]}</b></button>`)).join("");
+}
+
+function render() {
+  const inCloset = items.filter(i => (i.status||"in") === "in").length;
+  $("sub").textContent = ready ? `${inCloset} item${inCloset===1?"":"s"} in your closet. Private to you.` : "Loading your closet...";
+  renderCats();
+  const list = visible();
+  const empty = ready && items.length === 0;
+  $("emptyBox").hidden = !empty;
+  $("count").textContent = empty || !ready ? "" : `Showing ${list.length} of ${items.length} items`;
+  if (empty) renderEmpty();
+  $("grid").innerHTML = list.map(i => {
+    const st = i.status || "in";
+    return `<button class="card${st!=="in"?" out":""}" type="button" data-id="${esc(i.id)}">
+      <div class="ph">${imgUrl(i) ? `<img loading="lazy" src="${esc(imgUrl(i))}" alt="">` : esc(i.category)}</div>
+      ${i.favorite ? `<span class="fav" aria-label="Favorite">&#9829;</span>` : ""}
+      ${st!=="in" ? `<span class="gone">${esc(STATUS[st])}</span>` : ""}
+      <div class="tag"><div class="nm">${esc(i.name)}</div>
+      <div class="mt">${[i.brand,i.color,i.size && "Size " + i.size].filter(Boolean).map(esc).join(" · ") || esc(i.category)}</div></div>
+    </button>`;
+  }).join("");
+}
+
+function renderEmpty() {
+  $("emptyBox").innerHTML = `<div class="empty">
+    <h2>Your Closet Is Empty</h2>
+    <p>Bring in the closet you built on your computer:</p>
+    <ol>
+      <li>On your computer, run <b>python -m closet build</b>. It creates <b>data/closet-backup.json</b>.</li>
+      <li>Send that file to your phone with AirDrop, iCloud Drive, Google Drive, or email.</li>
+      <li>Tap <b>Import Backup</b> and choose the file.</li>
+    </ol>
+    <p>You can also tap <b>Add Item</b> to add pieces one at a time with a photo.</p>
+  </div>`;
+}
+
+/* ---------- item sheet ---------- */
+function openItem(id) {
+  const isNew = !id;
+  const it = isNew ? {id: "m_" + Date.now().toString(36), name: "", category: "Tops", status: "in", sources: ["manual"]} : items.find(x => x.id === id);
+  if (!it) return;
+  const facts = [
+    it.price != null && `Paid ${money(it.price, it.currency)}`,
+    it.retailer && `from ${it.retailer}`,
+    it.first_seen && `First seen ${fmtDate(it.first_seen)}`,
+    it.times_photographed ? `In ${it.times_photographed} photo${it.times_photographed>1?"s":""}` : "",
+  ].filter(Boolean).map(esc).join(" · ");
+  $("dlg").innerHTML = `<form class="sheet" id="itemForm">
+    <button class="x" type="button" id="closeBtn" aria-label="Close">&#10005;</button>
+    <div class="ph" id="sheetPh">${imgUrl(it) ? `<img src="${esc(imgUrl(it))}" alt="">` : "No Photo Yet"}</div>
+    <div class="body">
+      <h2>${isNew ? "Add an Item" : esc(it.name)}</h2>
+      ${facts ? `<p class="facts">${facts}</p>` : ""}
+      <div class="f">
+        <label class="wide">Name<input name="name" required value="${esc(it.name)}" placeholder="Olive Utility Jacket"></label>
+        <label>Category<select name="category">${CATS.map(c => `<option${c===it.category?" selected":""}>${esc(c)}</option>`).join("")}</select></label>
+        <label>Status<select name="status">${Object.entries(STATUS).map(([k,v]) => `<option value="${k}"${k===(it.status||"in")?" selected":""}>${v}</option>`).join("")}</select></label>
+        <label>Brand<input name="brand" value="${esc(it.brand)}"></label>
+        <label>Color<input name="color" value="${esc(it.color)}"></label>
+        <label>Size<input name="size" value="${esc(it.size)}"></label>
+        <label>Price<input name="price" inputmode="decimal" value="${it.price ?? ""}"></label>
+        <label class="wide">Notes<textarea name="notes" placeholder="Fit, care, outfit ideas">${esc(it.notes)}</textarea></label>
+        <label class="wide">Photo<input type="file" name="photo" accept="image/*"></label>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn line" type="button" id="favBtn" aria-pressed="${!!it.favorite}">${it.favorite ? "&#9829; Favorite" : "&#9825; Favorite"}</button>
+      ${isNew ? "" : `<button class="btn line" type="button" id="delBtn">Delete</button>`}
+      <span class="sp"></span>
+      <button class="btn" type="submit" id="saveBtn">Save</button>
+    </div>
+  </form>`;
+  let fav = !!it.favorite;
+  const form = $("itemForm");
+  $("favBtn").onclick = () => { fav = !fav; $("favBtn").innerHTML = fav ? "&#9829; Favorite" : "&#9825; Favorite"; $("favBtn").setAttribute("aria-pressed", fav); };
+  $("closeBtn").onclick = () => $("dlg").close();
+  form.photo.onchange = () => {
+    const f = form.photo.files[0];
+    if (f) $("sheetPh").innerHTML = `<img src="${URL.createObjectURL(f)}" alt="">`;
+  };
+  if (!isNew) $("delBtn").onclick = () => confirmDelete(it);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    $("saveBtn").disabled = true;
+    const fd = new FormData(form);
+    const next = {...it, favorite: fav};
+    for (const k of ["name","category","status","brand","color","size","notes"]) next[k] = (fd.get(k) || "").trim() || null;
+    const p = parseFloat(String(fd.get("price") || "").replace(/[^0-9.]/g, ""));
+    next.price = isNaN(p) ? null : p;
+    next.status = next.status || "in";
+    try {
+      const file = form.photo.files[0];
+      if (file) {
+        if (!assets) throw {message: "Photos can only be added by the closet's owner."};
+        const small = await shrink(file);
+        next.image_asset = (await withRetry(() => assets.upload(small, {type: "image/jpeg"}))).id;
+      }
+      next.updated_at = new Date().toISOString();
+      await withRetry(() => col.doc(next.id).set(clean(next)));
+      $("dlg").close();
+      toast(isNew ? "Added to your closet." : "Saved.");
+    } catch (err) {
+      $("saveBtn").disabled = false;
+      toast("Could not save: " + (err && err.message || "please try again."));
+    }
+  };
+  $("dlg").showModal();
+}
+
+function confirmDelete(it) {
+  const foot = $("dlg").querySelector(".foot");
+  foot.innerHTML = `<span>Delete this item for good?</span><span class="sp"></span>
+    <button class="btn line" type="button" id="noDel">Keep It</button>
+    <button class="btn danger" type="button" id="yesDel">Delete</button>`;
+  $("noDel").onclick = () => openItem(it.id);
+  $("yesDel").onclick = async () => {
+    try {
+      await withRetry(() => col.doc(it.id).delete());
+      if (it.image_asset && assets) assets.delete(it.image_asset).catch(() => {});
+      $("dlg").close(); toast("Deleted.");
+    } catch (err) { toast("Could not delete. Please try again."); }
+  };
+}
+
+/* ---------- helpers ---------- */
+function clean(o) { const r = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined) r[k] = v; return r; }
+
+async function withRetry(fn, tries = 5) {
+  for (let n = 0; ; n++) {
+    try { return await fn(); }
+    catch (e) {
+      const c = e && e.code;
+      if (n >= tries || !["rate_limited","resource_exhausted","unavailable","store_unavailable"].includes(c)) throw e;
+      await sleep(800 * 2 ** n + Math.random() * 400);
+    }
+  }
+}
+
+async function shrink(blob, edge = 900) {
+  const bmp = await createImageBitmap(blob);
+  const s = Math.min(1, edge / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+}
+
+function dataUriToBlob(uri) {
+  const [head, b64] = uri.split(",");
+  const type = (head.match(/data:([^;]+)/) || [])[1] || "image/jpeg";
+  const bin = atob(b64); const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type});
+}
+
+async function blobToDataUri(id) {
+  const r = await fetch("/_blob/" + id);
+  if (!r.ok) return null;
+  const b = await r.blob();
+  return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(b); });
+}
+
+function progress(title) {
+  $("dlg").innerHTML = `<div class="body"><h2>${esc(title)}</h2><p class="facts" id="pText">Starting...</p><div class="prog"><i id="pBar"></i></div></div>`;
+  $("dlg").showModal();
+  return (done, total, text) => { $("pBar").style.width = (total ? 100 * done / total : 0) + "%"; $("pText").textContent = text || `${done} of ${total}`; };
+}
+
+/* ---------- import ---------- */
+async function importFile(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return toast("That file is not a closet backup."); }
+  if (!data || data.format !== "my-closet-backup" || !Array.isArray(data.items)) return toast("That file is not a closet backup.");
+  const byId = new Map(items.map(i => [i.id, i]));
+  const step = progress("Importing Your Closet");
+  let added = 0, updated = 0, failed = 0;
+  for (let n = 0; n < data.items.length; n++) {
+    const src = data.items[n];
+    if (!src || !src.id || !src.name) { failed++; continue; }
+    step(n, data.items.length, `${n + 1} of ${data.items.length}: ${src.name}`);
+    const old = byId.get(String(src.id));
+    const next = {};
+    for (const k of ["id","name","category","brand","color","size","price","currency","first_seen","last_seen","retailer","times_photographed"]) if (src[k] !== undefined) next[k] = src[k];
+    next.id = String(src.id);
+    next.category = CATS.includes(next.category) ? next.category : "Other";
+    next.sources = Array.isArray(src.sources) ? src.sources.map(String) : [];
+    // A backup made by this app carries your edits; a computer backup does not, so keep yours.
+    for (const k of USER_FIELDS) next[k] = (old && old[k] !== undefined && data.source === "computer") ? old[k] : (src[k] ?? (old ? old[k] : undefined));
+    next.status = STATUS[next.status] ? next.status : "in";
+    next.image_asset = old ? old.image_asset : undefined;
+    try {
+      if (!next.image_asset && typeof src.image_data === "string" && src.image_data.startsWith("data:image/") && assets) {
+        next.image_asset = (await withRetry(() => assets.upload(dataUriToBlob(src.image_data)))).id;
+      }
+      next.updated_at = new Date().toISOString();
+      await withRetry(() => col.doc(next.id).set(clean(next)));
+      old ? updated++ : added++;
+    } catch (e) {
+      failed++;
+      if (e && e.code === "quota_exceeded") { toast("Your closet storage is full."); break; }
+    }
+  }
+  step(1, 1, "Done.");
+  $("dlg").close();
+  toast(`Imported: ${added} new, ${updated} updated${failed ? `, ${failed} skipped` : ""}.`, 6000);
+}
+
+/* ---------- export ---------- */
+async function backup() {
+  if (!items.length) return toast("Nothing to back up yet.");
+  const step = progress("Preparing Your Backup");
+  const out = [];
+  for (let n = 0; n < items.length; n++) {
+    step(n, items.length);
+    const {image_asset, ...rest} = items[n];
+    out.push({...rest, image_data: image_asset ? await blobToDataUri(image_asset).catch(() => null) : null});
+  }
+  $("dlg").close();
+  const today = new Date(); const stamp = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+  const body = JSON.stringify({format: "my-closet-backup", version: 1, exported_at: today.toISOString(), source: "phone-app", items: out});
+  await save(`closet-backup-${stamp}.json`, new Blob([body], {type: "application/json"}), "Backup saved. Keep it somewhere safe, like iCloud Drive or Google Drive.");
+}
+
+async function exportCsv() {
+  if (!items.length) return toast("Nothing to export yet.");
+  const cols = [["name","Name"],["category","Category"],["brand","Brand"],["color","Color"],["size","Size"],["price","Price"],["currency","Currency"],["retailer","Store"],["first_seen","First Seen"],["times_photographed","Times Photographed"],["status","Status"],["favorite","Favorite"],["notes","Notes"]];
+  const cell = (v) => { let s = v == null ? "" : String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
+  const rows = [cols.map(c => c[1]).join(",")].concat(items.map(i => cols.map(([k]) => cell(k === "status" ? STATUS[i.status||"in"] : k === "favorite" ? (i.favorite ? "Yes" : "") : i[k])).join(",")));
+  await save("my-closet.csv", "﻿" + rows.join("\r\n"), "Spreadsheet saved. It opens in Excel, Numbers, or Google Sheets.");
+}
+
+async function save(filename, data, okMsg) {
+  if (!downloads) return toast("Saving files is not available here. Open this page in a browser on your computer.");
+  try { await downloads.save({filename, data}); toast(okMsg, 5000); }
+  catch (e) {
+    const c = e && e.code;
+    if (c === "declined") return;
+    if (c === "host_unavailable") return toast("This app cannot save files. Open My Closet in your phone's browser at claude.ai to save it.", 7000);
+    if (c === "rate_limited") return toast("One moment, then try again.");
+    toast("Could not save the file. Please try again.");
+  }
+}
+
+/* ---------- wiring ---------- */
+$("cats").onclick = (e) => { const b = e.target.closest(".chip"); if (!b) return; cat = b.dataset.c; render(); };
+$("q").addEventListener("input", render);
+$("show").addEventListener("change", render);
+$("grid").onclick = (e) => { const c = e.target.closest(".card"); if (c) openItem(c.dataset.id); };
+$("dlg").addEventListener("click", (e) => { if (e.target === $("dlg") && !$("pBar")) $("dlg").close(); });
+$("addBtn").onclick = () => col ? openItem(null) : toast("Sign in to claude.ai to use your closet.");
+$("importBtn").onclick = () => col ? $("importFile").click() : toast("Sign in to claude.ai to use your closet.");
+$("importFile").onchange = () => { const f = $("importFile").files[0]; $("importFile").value = ""; if (f) importFile(f); };
+$("backupBtn").onclick = backup;
+$("csvBtn").onclick = exportCsv;
+render();
+
+(async () => {
+  let cl = window.claude;
+  for (let n = 0; n < 50 && !(cl && cl.use); n++) { await sleep(200); cl = window.claude; }
+  if (!cl || !cl.use) { $("sub").textContent = "Open this page in the Claude app or at claude.ai to use your closet."; return; }
+  const [d, u, a, dl] = await Promise.all([cl.use("db"), cl.use("user"), cl.use("assets"), cl.use("downloads")]);
+  db = d; assets = a; downloads = dl;
+  if (!dl) { $("backupBtn").hidden = true; $("csvBtn").hidden = true; }
+  const uid = u ? await u.id() : null;
+  if (!db || !uid) { $("sub").textContent = "Sign in to claude.ai to see your closet."; return; }
+  col = db.collection("data/users/" + uid);
+  const timer = setTimeout(() => { if (!ready) $("sub").textContent = "Your closet is taking a while to load. Check your connection."; }, 10000);
+  col.onSnapshot((snap) => {
+    items = snap.docs.map(s => ({...s.data(), id: s.id}));
+    if (!snap.metadata.fromCache) { ready = true; clearTimeout(timer); }
+    else if (items.length) ready = true;
+    render();
+  }, () => { clearTimeout(timer); ready = true; $("sub").textContent = "Your closet could not be loaded right now."; });
+})();
+}
+</script>
+</body>
+</html>

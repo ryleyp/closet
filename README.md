@@ -147,6 +147,26 @@ Open `data/closet.html` in any browser. You can:
 
 ---
 
+## Your Closet on Your Phone
+
+There is a private **My Closet** app that runs inside Claude, so it works on any phone through the Claude app or claude.ai, with nothing to install. Only you can see it.
+
+1. Run `python -m closet build`. Besides the web page, it creates `data/closet-backup.json` with every item and a small picture of each.
+2. Send that file to your phone (AirDrop, iCloud Drive, Google Drive, or email).
+3. Open My Closet in the Claude app and tap **Import Backup**.
+
+In the app you can:
+
+- Search and filter by category, and see favorites or items you no longer have
+- Edit any item, add notes, mark favorites, and add new pieces with a photo from your camera roll
+- Mark items as **Donated**, **Sold**, or **Lost** instead of deleting them
+- **Back Up** to save a full copy (items, edits, and pictures) as one file, which you can import again later
+- **Export Spreadsheet** to save a CSV that opens in Excel, Numbers, or Google Sheets
+
+When you rebuild on your computer and import again, new items are added and your edits on the phone (status, favorites, notes) are kept. The app's code is in `phone-app/index.html`.
+
+---
+
 ## Cost and Time
 
 The tool uses Claude Opus 5.5 by default (you can change `model` in `config.yaml`). Rough estimates, which vary with email length and photo detail:

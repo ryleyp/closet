@@ -47,7 +47,7 @@ def main(argv=None):
     b = sub.add_parser("build", help="Merge duplicates and build the closet web page")
     b.add_argument("--no-ai-merge", action="store_true", help="Merge with simple name matching instead of Claude")
 
-    sub.add_parser("page", help="Rebuild only the web page from the saved closet")
+    sub.add_parser("page", help="Rebuild the web page and phone backup from the saved closet")
 
     args = ap.parse_args(argv)
     logging.basicConfig(
@@ -60,9 +60,12 @@ def main(argv=None):
     store = Store()
 
     if args.cmd == "page":
+        from .backup import write_backup
         from .site import render
 
-        print(f"Closet page: {render(store, store.load_closet()).resolve()}")
+        items = store.load_closet()
+        print(f"Closet page: {render(store, items).resolve()}")
+        print(f"Phone app backup: {write_backup(store, items).resolve()}")
         return
 
     cfg = load_config(args.config)
@@ -127,9 +130,12 @@ def main(argv=None):
         from .merge import build_closet
         from .site import render
 
+        from .backup import write_backup
+
         items = build_closet(store, None if args.no_ai_merge else claude)
         print(f"\nYour closet has {len(items)} items.")
         print(f"Open this file in your browser: {render(store, items).resolve()}")
+        print(f"Phone app backup (tap Import in the app): {write_backup(store, items).resolve()}")
         return
 
     print("\nDone. Run `python -m closet build` to update your closet page.")
