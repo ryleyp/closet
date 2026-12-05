@@ -18,7 +18,7 @@ Everything is saved on your own computer in the `data/` folder. Nothing is uploa
 | Step | Command | What Happens |
 | --- | --- | --- |
 | 1 | `python -m closet emails` | Signs into each email account, finds order, shipping, and return emails from the past three years, and has Claude list the clothing items in each one. |
-| 2 | `python -m closet photos-takeout <folder>` or `python -m closet photos-pick` | Has Claude look at each photo, list what you are wearing, and save a cropped picture of each item. |
+| 2 | `python -m closet photos-takeout <zips or folder>` or `python -m closet photos-pick` | Checks each photo for your face on your computer, then has Claude list what you are wearing and save a cropped picture of each item. |
 | 3 | `python -m closet build` | Merges duplicates, removes returns, and creates `data/closet.html`. |
 
 You can run steps 1 and 2 as many times as you like. Each email and photo is only read once, so reruns only pick up new ones.
@@ -65,9 +65,9 @@ Edit `config.yaml` with your email addresses, then put an **app password** for e
 
 **Note on Outlook:** Microsoft has been phasing out password sign-in for outside email apps on personal Outlook.com accounts. If Outlook sign-in fails, the easiest fix is to set up a rule in Outlook that forwards order emails to one of your other accounts, and scan that account instead.
 
-### 4. (Optional) Add Reference Photos of Yourself
+### 4. Add Reference Photos of Yourself (Recommended)
 
-In `config.yaml`, list two or three clear photos of yourself under `me_reference_photos`. This helps Claude only catalog outfits **you** are wearing, not your friends' outfits in group photos.
+In `config.yaml`, list two or three clear, front-facing photos of just you under `me_reference_photos`. This turns on **face matching**, explained below.
 
 ---
 
@@ -78,15 +78,17 @@ In `config.yaml`, list two or three clear photos of yourself under `me_reference
 1. Go to takeout.google.com.
 2. Click **Deselect All**, then check only **Google Photos**.
 3. Choose **Export Once**, file type `.zip`, and a large file size (50 GB) so you get fewer files.
-4. Download and unzip everything into one folder.
+4. Download the zip files into one folder. **No need to unzip them.**
 5. Run:
 
 ```bash
-python -m closet photos-takeout ~/Downloads/Takeout --limit 50   # try 50 photos first
-python -m closet photos-takeout ~/Downloads/Takeout              # then run the rest
+python -m closet photos-takeout ~/Downloads/TakeoutZips --limit 50   # try 50 photos first
+python -m closet photos-takeout ~/Downloads/TakeoutZips              # then run the rest
 ```
 
-Only photos from the past three years are scanned. The tool reads the date from the JSON files Takeout includes next to each photo.
+You can point it at a folder of zips, list the zip files directly (`photos-takeout takeout-001.zip takeout-002.zip`), or use a folder you already unzipped. Large exports use the zip64 format, which is fully supported, and photos are read straight from the zips without using extra disk space. If you switch between zipped and unzipped later, photos already scanned are not scanned again.
+
+Only photos from the past three years are scanned. The tool reads each photo's date from the JSON files Takeout includes, even when a photo and its JSON end up in different zip parts.
 
 ### Option B: Pick Photos in Google Photos
 
@@ -105,6 +107,28 @@ python -m closet photos-pick
 ```
 
 Your browser opens Google Photos. Select your photos, tap **Done**, and the tool takes it from there.
+
+---
+
+## Face Matching
+
+When you add reference photos, the tool looks for your face in every photo **before** anything is sent to Claude:
+
+- **Photos you are not in are skipped.** For most libraries that is the majority of photos (scenery, food, screenshots, other people), which cuts the cost and time of a full scan a lot.
+- **In group photos, Claude is told which person is you**, so your friends' outfits stay out of your closet.
+- **It is private and free.** Matching uses two small open source models from OpenCV that run on your computer. They download once (about 40 MB) into the `models/` folder. No face data is sent anywhere.
+
+Before a big run, check that it recognizes you:
+
+```bash
+python -m closet face-test ~/Pictures/beach.jpg ~/Pictures/group-dinner.jpg ~/Pictures/sunset.jpg
+```
+
+You will see which photos it thinks you are in. If it misses photos of you, lower `face_match_threshold` in `config.yaml` (for example to 0.30). If it matches friends as you, raise it (for example to 0.45). After changing it, add `--rescan-skipped` to your next photo run to recheck photos that were skipped.
+
+**Mirror selfies:** if your phone covers your face, there is no face to match, so those photos are skipped by default. Set `keep_photos_without_faces: true` to scan every photo with no face in it. That catches mirror selfies and flat lays but also sends scenery and screenshots, so it costs more.
+
+To turn face matching off for one run, add `--no-face-match`.
 
 ---
 
@@ -130,7 +154,8 @@ The tool uses Claude Opus 5.5 by default (you can change `model` in `config.yaml
 | What | Approximate Cost |
 | --- | --- |
 | Each order email | 2 to 4 cents |
-| Each photo | 1 to 2 cents |
+| Each photo sent to Claude | 1 to 2 cents |
+| Each photo skipped by face matching | Free |
 | Merge step | Under $1 for most closets |
 
 Three years of orders across three inboxes is usually a few hundred emails. A full photo library can be tens of thousands of photos, so start with `--limit` and check the results before scanning everything.
@@ -139,7 +164,7 @@ Three years of orders across three inboxes is usually a few hundred emails. A fu
 
 ## Good to Know
 
-- **Privacy:** Your emails and photos go to Claude only to be read. Your passwords, config, and closet data are in `.gitignore` and stay on your computer.
+- **Privacy:** Your emails and photos you appear in go to Claude only to be read. Face matching happens on your computer. Your passwords, config, and closet data are in `.gitignore` and stay on your computer.
 - **Returns:** If the tool finds a return or refund email for an item, and the item never shows up in a photo, it is left out of the closet.
 - **Refusal fallback:** If Claude's safety filter declines to read a photo or email, the request is automatically retried on a fallback model. This is set in `closet/ai.py` and can be turned off there.
 - **Start over:** Delete the `data/` folder to rebuild from scratch.

@@ -29,11 +29,21 @@ email_accounts:
   #   address: you@example.com
   #   password_env: EMAIL_4_PASSWORD
 
-# Optional: 2 or 3 clear photos of yourself, so the photo scan only
-# adds clothes YOU are wearing (not your friends' outfits).
+# 2 or 3 clear, front-facing photos of just you. These are used to find your
+# face in your photos, so only clothes YOU are wearing get added.
 me_reference_photos: []
 #  - ~/Pictures/me1.jpg
 #  - ~/Pictures/me2.jpg
+
+# Face matching runs on your computer (free, private) and skips photos you are
+# not in before anything is sent to Claude. Needs me_reference_photos above.
+face_match: true
+# How strict the match is. Raise it (for example 0.45) if friends get matched as you;
+# lower it (for example 0.30) if photos of you are being missed.
+face_match_threshold: 0.363
+# Mirror selfies where your phone covers your face have no visible face.
+# Set this to true to still scan photos with no face at all (costs more).
+keep_photos_without_faces: false
 
 # Google Photos picker sign-in (only needed for `python -m closet photos-pick`).
 # See README for how to create this file.

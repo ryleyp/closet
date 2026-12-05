@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
-from typing import List, Optional, Sequence, Type, TypeVar
+from typing import List, Optional, Sequence, Tuple, Type, TypeVar
 
 import anthropic
 from pydantic import BaseModel
@@ -108,9 +108,16 @@ class Claude:
         width: int,
         height: int,
         reference_photos: Sequence[bytes] = (),
+        owner_box: Optional[Tuple[int, int, int, int]] = None,
     ) -> Optional[PhotoExtraction]:
         content: list = []
-        if reference_photos:
+        if owner_box:
+            x1, y1, x2, y2 = owner_box
+            owner_rule = (
+                f"Face matching found the closet owner's face at pixels ({x1},{y1}) to ({x2},{y2}). "
+                "Only list items worn or held by the person with that face; ignore everyone else."
+            )
+        elif reference_photos:
             owner_rule = (
                 "The first images are reference photos of the closet owner. Only list "
                 "items worn by that person in the LAST image; ignore everyone else."

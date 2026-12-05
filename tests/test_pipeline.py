@@ -18,7 +18,7 @@ from closet import ai as ai_mod
 from closet.email_source import parse_message
 from closet.merge import build_closet
 from closet.models import Sighting
-from closet.photos import process_photo
+from closet.photos import PhotoContext, process_photo
 from closet.site import render
 from closet.store import Store
 
@@ -130,8 +130,8 @@ def test_photo_then_merge_then_page(claude, tmp_path):
             {"name": "Red Striped Tee", "category": "Tops", "color": "Red",
              "box": {"x1": 256, "y1": 192, "x2": 512, "y2": 448}}]}
     )
-    n = process_photo("takeout|a.jpg", _photo_bytes(), "2025-06-01", "a.jpg", store, claude, [])
-    assert n == 1
+    ctx = PhotoContext(store=store, claude=claude)
+    assert process_photo("takeout|a.jpg", _photo_bytes(), "2025-06-01", "a.jpg", ctx) == (1, 0)
     sent = FakeClaude.requests[0]["body"]["system"]
     assert "1024x768" in sent
     s = next(iter(store.sightings.values()))

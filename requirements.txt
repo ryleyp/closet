@@ -7,3 +7,4 @@ beautifulsoup4
 requests
 google-auth-oauthlib
 python-dotenv
+opencv-python-headless

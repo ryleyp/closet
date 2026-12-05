@@ -31,11 +31,18 @@ def main(argv=None):
     e.add_argument("--account", help="Only scan the account with this name")
     e.add_argument("--limit", type=int, help="Only read this many new emails per account (good for a test run)")
 
-    t = sub.add_parser("photos-takeout", help="Scan a Google Takeout photo folder")
-    t.add_argument("folder", help="Path to the unzipped Takeout folder")
+    t = sub.add_parser("photos-takeout", help="Scan Google Takeout zip files or folder")
+    t.add_argument("paths", nargs="+", help="Takeout .zip file(s), an unzipped folder, or a folder of zips")
     t.add_argument("--limit", type=int, help="Only scan this many new photos (good for a test run)")
 
-    sub.add_parser("photos-pick", help="Pick photos in Google Photos and scan them")
+    pk = sub.add_parser("photos-pick", help="Pick photos in Google Photos and scan them")
+
+    for sp in (t, pk):
+        sp.add_argument("--no-face-match", action="store_true", help="Turn off face matching for this run")
+        sp.add_argument("--rescan-skipped", action="store_true", help="Recheck photos that were skipped because your face was not found")
+
+    fc = sub.add_parser("face-test", help="Check face matching on a few photos before a big run")
+    fc.add_argument("photos", nargs="+", help="Photo files to test")
 
     b = sub.add_parser("build", help="Merge duplicates and build the closet web page")
     b.add_argument("--no-ai-merge", action="store_true", help="Merge with simple name matching instead of Claude")
@@ -59,6 +66,22 @@ def main(argv=None):
         return
 
     cfg = load_config(args.config)
+
+    if args.cmd == "face-test":
+        from . import photos  # noqa: F401  (enables iPhone HEIC photos)
+        from .faces import load_matcher
+        from .photos import open_image
+
+        matcher = load_matcher(cfg.get("me_reference_photos") or [], cfg.get("face_match_threshold"))
+        if not matcher:
+            sys.exit("Add photos of yourself under me_reference_photos in config.yaml first.")
+        for p in args.photos:
+            check = matcher.check(open_image(Path(p).expanduser().read_bytes()))
+            best = f" (match score {check.matches[0].score:.2f})" if check.matches else ""
+            verdict = "YOU ARE IN THIS PHOTO" if check.is_me else "not you"
+            print(f"{Path(p).name}: {check.faces_found} face(s) found, {verdict}{best}")
+        return
+
     from .ai import Claude
 
     claude = Claude(cfg.get("model") or "claude-opus-5-5")
@@ -79,13 +102,26 @@ def main(argv=None):
                 logging.error("Could not scan %s: %s", acct.get("name"), ex)
 
     elif args.cmd in ("photos-takeout", "photos-pick"):
-        from .photos import load_reference_photos, scan_picker, scan_takeout
+        from .photos import PhotoContext, load_reference_photos, scan_picker, scan_takeout
 
-        refs = load_reference_photos(cfg.get("me_reference_photos") or [])
+        ref_paths = cfg.get("me_reference_photos") or []
+        matcher = None
+        if ref_paths and cfg.get("face_match", True) and not args.no_face_match:
+            from .faces import load_matcher
+
+            matcher = load_matcher(ref_paths, cfg.get("face_match_threshold"))
+        ctx = PhotoContext(
+            store=store,
+            claude=claude,
+            refs=[] if matcher else load_reference_photos(ref_paths),
+            matcher=matcher,
+            keep_faceless=bool(cfg.get("keep_photos_without_faces", False)),
+            rescan_skipped=args.rescan_skipped,
+        )
         if args.cmd == "photos-takeout":
-            scan_takeout(args.folder, store, claude, years_back=years, refs=refs, limit=args.limit)
+            scan_takeout(args.paths, ctx, years_back=years, limit=args.limit)
         else:
-            scan_picker(store, claude, cfg.get("google_oauth_client_file", "credentials/google_oauth_client.json"), refs=refs)
+            scan_picker(ctx, cfg.get("google_oauth_client_file", "credentials/google_oauth_client.json"))
 
     elif args.cmd == "build":
         from .merge import build_closet

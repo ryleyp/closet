@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import logging
 import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timedelta, timezone
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Iterable, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageOps
 
 from .ai import Claude
 from .models import Sighting
 from .store import Store
+from .takeout import iter_takeout, photo_date
+
+if TYPE_CHECKING:
+    from .faces import FaceMatcher
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +32,6 @@ try:  # iPhone photos are often HEIC
 except Exception:  # pragma: no cover
     pass
 
-PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp"}
 # Long edge we send to Claude. Small enough to be cheap, large enough to see details.
 SEND_EDGE = 1024
 
@@ -36,14 +39,21 @@ SEND_EDGE = 1024
 # ---------------- image helpers ----------------
 
 
-def prepare_image(data: bytes) -> Tuple[Image.Image, bytes]:
-    """Rotate correctly, shrink, and return (PIL image, jpeg bytes at that size)."""
-    img = Image.open(io.BytesIO(data))
-    img = ImageOps.exif_transpose(img).convert("RGB")
+def open_image(data: bytes) -> Image.Image:
+    return ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+
+
+def to_send_size(full: Image.Image) -> Tuple[Image.Image, bytes]:
+    """Shrink for Claude and return (PIL image, jpeg bytes at that size)."""
+    img = full.copy()
     img.thumbnail((SEND_EDGE, SEND_EDGE))
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=85)
     return img, buf.getvalue()
+
+
+def prepare_image(data: bytes) -> Tuple[Image.Image, bytes]:
+    return to_send_size(open_image(data))
 
 
 def crop_item(img: Image.Image, box, pad: float = 0.06) -> Image.Image:
@@ -70,17 +80,40 @@ def load_reference_photos(paths: Sequence[str]) -> List[bytes]:
     return refs
 
 
-def process_photo(
-    key: str,
-    data: bytes,
-    taken: Optional[str],
-    origin: str,
-    store: Store,
-    claude: Claude,
-    refs: Sequence[bytes],
-) -> int:
-    img, jpeg = prepare_image(data)
-    result = claude.extract_photo(jpeg, img.width, img.height, refs)
+@dataclass
+class PhotoContext:
+    store: Store
+    claude: Claude
+    refs: Sequence[bytes] = ()  # reference photos sent to Claude (only when face matching is off)
+    matcher: Optional["FaceMatcher"] = None  # local face matching
+    keep_faceless: bool = False  # with face matching on, still scan photos with no face at all
+    rescan_skipped: bool = False
+
+    def already_done(self, key: str) -> bool:
+        if self.store.is_processed("photo", key):
+            return True
+        return not self.rescan_skipped and self.store.is_processed("photo_skipped", key)
+
+
+def process_photo(key: str, data: bytes, taken: Optional[str], origin: str, ctx: PhotoContext) -> Tuple[int, int]:
+    """Returns (items found, 1 if skipped because you are not in it else 0)."""
+    store = ctx.store
+    full = open_image(data)
+    owner_box = None
+    if ctx.matcher:
+        check = ctx.matcher.check(full)
+        if check.is_me:
+            owner_box = check.matches[0].box
+        elif not (check.faces_found == 0 and ctx.keep_faceless):
+            store.mark_processed("photo_skipped", key)
+            return 0, 1
+    img, jpeg = to_send_size(full)
+    if owner_box:
+        s = img.width / full.width
+        owner_box = tuple(int(v * s) for v in owner_box)
+    result = ctx.claude.extract_photo(
+        jpeg, img.width, img.height, () if ctx.matcher else ctx.refs, owner_box=owner_box
+    )
     sightings = []
     if result and result.items:
         for n, item in enumerate(result.items):
@@ -105,85 +138,60 @@ def process_photo(
             )
     store.add_sightings(sightings)
     store.mark_processed("photo", key)
-    return len(sightings)
+    return len(sightings), 0
 
 
 def _run_pool(jobs: Iterable, fn, store: Store, workers: int, label: str):
     jobs = list(jobs)
-    found = 0
+    found = skipped = 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(fn, *job) for job in jobs]
         for i, fut in enumerate(as_completed(futures), 1):
             try:
-                found += fut.result()
+                f, s = fut.result()
+                found, skipped = found + f, skipped + s
             except Exception as e:
                 log.warning("Skipping a photo after an error: %s", e)
             if i % 25 == 0:
                 store.save()
-                log.info("  %s: %d/%d photos, %d items so far", label, i, len(jobs), found)
+                log.info("  %s: %d/%d photos, %d items so far, %d skipped (you are not in them)", label, i, len(jobs), found, skipped)
     store.save()
-    log.info("%s: done. Found %d clothing sightings in %d photos.", label, found, len(jobs))
+    msg = f"{label}: done. Found {found} clothing sightings in {len(jobs)} photos."
+    if skipped:
+        msg += f" Skipped {skipped} photos you are not in (no cost)."
+    log.info(msg)
 
 
 # ---------------- Google Takeout ----------------
 
 
-def _takeout_date(photo: Path) -> Optional[datetime]:
-    """Takeout puts a JSON 'sidecar' next to each photo with the real taken date."""
-    candidates = list(photo.parent.glob(photo.name + "*.json")) + list(
-        photo.parent.glob(photo.stem + "*.json")
-    )
-    for sidecar in candidates:
-        try:
-            meta = json.loads(sidecar.read_text())
-            ts = int(meta["photoTakenTime"]["timestamp"])
-            return datetime.fromtimestamp(ts, tz=timezone.utc)
-        except Exception:
-            continue
-    try:
-        exif = Image.open(photo).getexif()
-        raw = exif.get(36867) or exif.get(306)
-        if raw:
-            return datetime.strptime(raw, "%Y:%m:%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    except Exception:
-        pass
-    return None
-
-
 def scan_takeout(
-    folder: str,
-    store: Store,
-    claude: Claude,
+    inputs: Sequence[str],
+    ctx: PhotoContext,
     years_back: int = 3,
-    refs: Sequence[bytes] = (),
     workers: int = 6,
     limit: Optional[int] = None,
 ):
-    root = Path(folder).expanduser()
-    if not root.exists():
-        raise SystemExit(f"Folder not found: {root}")
+    """`inputs` can be Takeout zip files (zip64 is fine), an unzipped folder, or a folder of zips."""
     since = datetime.now(timezone.utc) - timedelta(days=365 * years_back)
     jobs = []
     skipped_old = 0
-    for path in sorted(root.rglob("*")):
-        if path.suffix.lower() not in PHOTO_EXTS or "-edited" in path.stem:
+    for photo in iter_takeout(inputs):
+        if ctx.already_done(photo.key):
             continue
-        key = "takeout|" + str(path.relative_to(root))
-        if store.is_processed("photo", key):
-            continue
-        taken = _takeout_date(path)
+        taken = photo_date(photo)
         if taken and taken < since:
             skipped_old += 1
             continue
-        jobs.append((key, path, taken.date().isoformat() if taken else None))
+        jobs.append((photo, taken.date().isoformat() if taken else None))
         if limit and len(jobs) >= limit:
             break
     log.info("Takeout: %d new photos to scan (%d older than %d years skipped).", len(jobs), skipped_old, years_back)
 
-    def fn(key, path, taken):
-        return process_photo(key, path.read_bytes(), taken, path.name, store, claude, refs)
+    def fn(photo, taken):
+        return process_photo(photo.key, photo.read(), taken, photo.name, ctx)
 
-    _run_pool(jobs, fn, store, workers, "Takeout")
+    _run_pool(jobs, fn, ctx.store, workers, "Takeout")
 
 
 # ---------------- Google Photos Picker ----------------
@@ -225,13 +233,8 @@ def _duration_seconds(value: Optional[str], default: float) -> float:
         return default
 
 
-def scan_picker(
-    store: Store,
-    claude: Claude,
-    client_file: str,
-    refs: Sequence[bytes] = (),
-    workers: int = 6,
-):
+def scan_picker(ctx: PhotoContext, client_file: str, workers: int = 6):
+    store = ctx.store
     session = _google_session(client_file)
     resp = session.post(f"{PICKER_API}/sessions", json={})
     resp.raise_for_status()
@@ -269,7 +272,7 @@ def scan_picker(
         if not mf.get("mimeType", "").startswith("image/"):
             continue
         key = "picker|" + it["id"]
-        if store.is_processed("photo", key):
+        if ctx.already_done(key):
             continue
         taken = (it.get("createTime") or "")[:10] or None
         jobs.append((key, mf["baseUrl"], taken, mf.get("filename", it["id"])))
@@ -277,7 +280,7 @@ def scan_picker(
 
     def fn(key, base_url, taken, filename):
         data = session.get(base_url + f"=w{SEND_EDGE * 2}-h{SEND_EDGE * 2}").content
-        return process_photo(key, data, taken, filename, store, claude, refs)
+        return process_photo(key, data, taken, filename, ctx)
 
     try:
         _run_pool(jobs, fn, store, workers, "Picker")
