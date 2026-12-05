@@ -1,0 +1,40 @@
+# Copy this file to config.yaml and edit it.
+
+# How far back to look, in years.
+years_back: 3
+
+# Claude model used for reading emails and photos.
+model: claude-opus-5-5
+
+# Your email accounts. Any provider that supports IMAP works.
+# password_env is the name of the line in your .env file that holds that account's app password.
+email_accounts:
+  - name: Personal Gmail
+    provider: gmail          # gmail, outlook, yahoo, icloud, or custom
+    address: you@gmail.com
+    password_env: EMAIL_1_PASSWORD
+  - name: Outlook
+    provider: outlook
+    address: you@outlook.com
+    password_env: EMAIL_2_PASSWORD
+  - name: Yahoo
+    provider: yahoo
+    address: you@yahoo.com
+    password_env: EMAIL_3_PASSWORD
+  # For any other provider, use:
+  # - name: Work
+  #   provider: custom
+  #   imap_host: imap.example.com
+  #   imap_port: 993
+  #   address: you@example.com
+  #   password_env: EMAIL_4_PASSWORD
+
+# Optional: 2 or 3 clear photos of yourself, so the photo scan only
+# adds clothes YOU are wearing (not your friends' outfits).
+me_reference_photos: []
+#  - ~/Pictures/me1.jpg
+#  - ~/Pictures/me2.jpg
+
+# Google Photos picker sign-in (only needed for `python -m closet photos-pick`).
+# See README for how to create this file.
+google_oauth_client_file: credentials/google_oauth_client.json

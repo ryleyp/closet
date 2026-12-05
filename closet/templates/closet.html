@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Closet</title>
+<style>
+  :root {
+    --green: #18af7c;
+    --forest: #013324;
+    --mint: #e8f7f1;
+    --ink: #0f1f19;
+    --muted: #5b6f66;
+    --line: #d9e6e0;
+    --card: #ffffff;
+    --bg: #f5faf8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--forest); color: #fff; padding: 32px 40px 28px; }
+  header h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: -0.5px; }
+  header p { margin: 0; color: #b9dccd; font-size: 15px; }
+  .stats { display: flex; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
+  .stat { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 14px 18px; min-width: 150px; }
+  .stat b { display: block; font-size: 26px; color: #fff; }
+  .stat span { font-size: 13px; color: #b9dccd; }
+  .toolbar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 16px 40px; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type=search], select { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  input[type=search] { flex: 1; min-width: 220px; }
+  input[type=search]:focus, select:focus { outline: 2px solid var(--green); border-color: transparent; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: #fff; color: var(--forest); border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .chip .n { opacity: 0.7; margin-left: 4px; }
+  main { padding: 24px 40px 60px; }
+  .count { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(1,51,36,0.10); }
+  .thumb { aspect-ratio: 4 / 5; background: var(--mint); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb .ph { color: var(--green); font-weight: 600; font-size: 14px; text-align: center; padding: 12px; }
+  .body { padding: 12px 14px 14px; }
+  .name { font-weight: 600; font-size: 15px; line-height: 1.3; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .tags { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--mint); color: var(--forest); }
+  .tag.buy { background: var(--forest); color: #fff; }
+  .empty { text-align: center; color: var(--muted); padding: 80px 0; }
+  dialog { border: none; border-radius: 16px; padding: 0; max-width: 720px; width: 92vw; box-shadow: 0 20px 60px rgba(0,0,0,0.25); }
+  dialog::backdrop { background: rgba(1,51,36,0.45); }
+  .detail { display: grid; grid-template-columns: 1fr 1fr; }
+  .detail .thumb { aspect-ratio: auto; min-height: 320px; }
+  .detail .info { padding: 24px; }
+  .detail h2 { margin: 0 0 6px; font-size: 22px; color: var(--forest); }
+  .detail table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+  .detail td { padding: 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .detail td:first-child { color: var(--muted); width: 42%; }
+  .close { position: absolute; top: 10px; right: 14px; background: #fff; border: 1px solid var(--line); border-radius: 999px; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
+  @media (max-width: 640px) {
+    header, .toolbar, main { padding-left: 18px; padding-right: 18px; }
+    .detail { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>My Closet</h1>
+  <p id="subtitle"></p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<div class="toolbar">
+  <div class="row">
+    <input type="search" id="q" placeholder="Search by name, brand, color, or store">
+    <select id="brand"><option value="">All Brands</option></select>
+    <select id="color"><option value="">All Colors</option></select>
+    <select id="source">
+      <option value="">All Sources</option>
+      <option value="email">Found in Order Emails</option>
+      <option value="photo">Seen in Photos</option>
+      <option value="both">Both</option>
+    </select>
+    <select id="sort">
+      <option value="category">Sort: Category</option>
+      <option value="worn">Sort: Most Photographed</option>
+      <option value="newest">Sort: Newest</option>
+      <option value="price">Sort: Price</option>
+    </select>
+  </div>
+  <div class="chips" id="cats"></div>
+</div>
+
+<main>
+  <div class="count" id="count"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>No items match these filters.</div>
+</main>
+
+<dialog id="dlg"></dialog>
+
+<script>
+const ITEMS = __CLOSET_DATA__;
+const META = __CLOSET_META__;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, cur) => n == null ? "" : new Intl.NumberFormat("en-US", {style: "currency", currency: cur || "USD"}).format(n);
+const fmtDate = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-US", {month: "short", year: "numeric"}) : "";
+const imgSrc = (it) => it.image || it.image_url || "";
+
+let activeCat = "";
+
+function fillSelect(sel, values) {
+  [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b))
+    .forEach(v => sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`));
+}
+
+function stats() {
+  const spent = ITEMS.reduce((s, i) => s + (i.price || 0), 0);
+  const fromEmail = ITEMS.filter(i => i.sources.includes("email")).length;
+  const worn = [...ITEMS].sort((a, b) => b.times_photographed - a.times_photographed)[0];
+  $("subtitle").textContent = `Built from ${META.sightings} sightings across your order emails and photos. Last updated ${META.updated}.`;
+  $("stats").innerHTML = [
+    [ITEMS.length, "Items in Your Closet"],
+    [fromEmail, "Found in Order Emails"],
+    [money(spent, "USD"), "Tracked Spending"],
+    [worn && worn.times_photographed ? esc(worn.name) : "None Yet", "Most Photographed"],
+  ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+
+function chips() {
+  const counts = {};
+  ITEMS.forEach(i => counts[i.category] = (counts[i.category] || 0) + 1);
+  const cats = Object.keys(counts).sort();
+  $("cats").innerHTML = [`<button class="chip on" data-c="">All<span class="n">${ITEMS.length}</span></button>`]
+    .concat(cats.map(c => `<button class="chip" data-c="${esc(c)}">${esc(c)}<span class="n">${counts[c]}</span></button>`)).join("");
+  $("cats").onclick = (e) => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    activeCat = b.dataset.c;
+    document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b));
+    render();
+  };
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const brand = $("brand").value, color = $("color").value, source = $("source").value, sort = $("sort").value;
+  let list = ITEMS.filter(i =>
+    (!activeCat || i.category === activeCat) &&
+    (!brand || i.brand === brand) &&
+    (!color || i.color === color) &&
+    (!source || (source === "both" ? i.sources.length === 2 : i.sources.includes(source))) &&
+    (!q || [i.name, i.brand, i.color, i.retailer, i.category].join(" ").toLowerCase().includes(q))
+  );
+  const by = {
+    category: (a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name),
+    worn: (a, b) => b.times_photographed - a.times_photographed,
+    newest: (a, b) => (b.first_seen || "").localeCompare(a.first_seen || ""),
+    price: (a, b) => (b.price || 0) - (a.price || 0),
+  }[sort];
+  list.sort(by);
+  $("count").textContent = `Showing ${list.length} of ${ITEMS.length} items`;
+  $("empty").hidden = list.length > 0;
+  $("grid").innerHTML = list.map(i => `
+    <div class="card" data-id="${i.id}">
+      <div class="thumb">${imgSrc(i) ? `<img loading="lazy" src="${esc(imgSrc(i))}" alt="${esc(i.name)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'${esc(i.category)}'}))">` : `<div class="ph">${esc(i.category)}</div>`}</div>
+      <div class="body">
+        <div class="name">${esc(i.name)}</div>
+        <div class="meta">${[i.brand, i.color, i.size && "Size " + i.size].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="tags">
+          ${i.sources.includes("email") ? `<span class="tag buy">Purchased${i.first_seen ? " " + fmtDate(i.first_seen) : ""}</span>` : ""}
+          ${i.times_photographed ? `<span class="tag">In ${i.times_photographed} Photo${i.times_photographed > 1 ? "s" : ""}</span>` : ""}
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+function openItem(id) {
+  const i = ITEMS.find(x => x.id === id); if (!i) return;
+  const rows = [
+    ["Category", i.category], ["Brand", i.brand], ["Color", i.color], ["Size", i.size],
+    ["Price", money(i.price, i.currency)], ["Store", i.retailer],
+    ["First Seen", fmtDate(i.first_seen)], ["Last Seen", fmtDate(i.last_seen)],
+    ["Seen in Photos", i.times_photographed || ""],
+    ["Found In", i.sources.map(s => s === "email" ? "Order Emails" : "Photos").join(" and ")],
+  ].filter(r => r[1] !== "" && r[1] != null);
+  $("dlg").innerHTML = `
+    <button class="close" onclick="this.closest('dialog').close()" aria-label="Close">✕</button>
+    <div class="detail">
+      <div class="thumb">${imgSrc(i) ? `<img src="${esc(imgSrc(i))}" alt="${esc(i.name)}">` : `<div class="ph">${esc(i.category)}</div>`}</div>
+      <div class="info">
+        <h2>${esc(i.name)}</h2>
+        <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+      </div>
+    </div>`;
+  $("dlg").showModal();
+}
+
+fillSelect($("brand"), ITEMS.map(i => i.brand));
+fillSelect($("color"), ITEMS.map(i => i.color));
+stats(); chips(); render();
+["q", "brand", "color", "source", "sort"].forEach(id => $(id).addEventListener("input", render));
+$("grid").onclick = (e) => { const c = e.target.closest(".card"); if (c) openItem(c.dataset.id); };
+$("dlg").onclick = (e) => { if (e.target.id === "dlg") $("dlg").close(); };
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Your personal data and secrets stay on your computer
+.env
+config.yaml
+data/
+credentials/
+__pycache__/
+*.pyc
+.venv/
+site/
